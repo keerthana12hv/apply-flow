@@ -1,6 +1,7 @@
 package com.apply.apply_flow.service;
 
 import com.apply.apply_flow.model.ApplicationEntity;
+import com.apply.apply_flow.repository.ApplicationRepository;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import org.springframework.security.oauth2.client.OAuth2AuthorizedClient;
@@ -9,10 +10,7 @@ import org.springframework.security.oauth2.core.OAuth2AccessToken;
 import org.springframework.stereotype.Service;
 import org.springframework.web.client.RestClient;
 
-import java.time.LocalDate;
-import java.time.LocalTime;
-import java.time.ZoneId;
-import java.time.ZonedDateTime;
+import java.time.*;
 import java.util.LinkedHashMap;
 import java.util.Map;
 
@@ -20,100 +18,66 @@ import java.util.Map;
 public class CalendarService {
 
     private final OAuth2AuthorizedClientService authorizedClientService;
-    private final ObjectMapper objectMapper;
+    private final ApplicationRepository applicationRepository;
     private final RestClient restClient;
 
-    public CalendarService(OAuth2AuthorizedClientService authorizedClientService, ObjectMapper objectMapper) {
+    public CalendarService(OAuth2AuthorizedClientService authorizedClientService, 
+                           ApplicationRepository applicationRepository) {
         this.authorizedClientService = authorizedClientService;
-        this.objectMapper = objectMapper;
+        this.applicationRepository = applicationRepository;
         this.restClient = RestClient.builder()
                 .baseUrl("https://www.googleapis.com/calendar/v3")
                 .build();
     }
 
-    public String createInterviewEvent(ApplicationEntity application, String principalName) throws Exception {
-        if (application.getStatus() == null || 
-            !application.getStatus().toString().equals("INTERVIEW") || 
-            application.getApplicationDate() == null ||
-            application.getCalendarEventId() != null) {
-            return null;
+    public String syncToCalendar(Long applicationId, String principalName) throws Exception {
+        ApplicationEntity application = applicationRepository.findById(applicationId)
+                .orElseThrow(() -> new Exception("Application not found"));
+
+        if (!"INTERVIEW".equals(application.getStatus().toString()) || application.getApplicationDate() == null) {
+            throw new Exception("Application is not an interview or date is missing.");
         }
 
         OAuth2AuthorizedClient client = authorizedClientService.loadAuthorizedClient("google", principalName);
-        if (client == null) {
-            throw new Exception("No authorized Google client found for user: " + principalName);
-        }
+        if (client == null) throw new Exception("Google account not linked.");
 
         OAuth2AccessToken accessToken = client.getAccessToken();
-        String accessTokenValue = accessToken.getTokenValue();
-
-        LocalDate date = application.getApplicationDate();
-        LocalTime startTime = parseTime(application.getStartTime());
-        LocalTime endTime = parseTime(application.getEndTime());
-
-        if (startTime == null) {
-            startTime = LocalTime.of(10, 0);
-        }
-        if (endTime == null) {
-            endTime = startTime.plusHours(1);
-        }
-
-        ZonedDateTime startDateTime = ZonedDateTime.of(date, startTime, ZoneId.systemDefault());
-        ZonedDateTime endDateTime = ZonedDateTime.of(date, endTime, ZoneId.systemDefault());
+        
+        // Prepare Event Data
+        LocalTime startTime = parseTime(application.getStartTime() != null ? application.getStartTime() : "10:00");
+        LocalTime endTime = startTime.plusHours(1);
+        
+        ZonedDateTime start = ZonedDateTime.of(application.getApplicationDate(), startTime, ZoneId.systemDefault());
+        ZonedDateTime end = ZonedDateTime.of(application.getApplicationDate(), endTime, ZoneId.systemDefault());
 
         Map<String, Object> event = new LinkedHashMap<>();
-        event.put("summary", "Interview - " + application.getCompany() + " - " + application.getRole());
-        event.put("description", "Source: " + application.getSourceSubject() + "\n" +
-                "Confidence: " + (application.getConfidence() != null ? 
-                String.format("%.0f%%", application.getConfidence() * 100) : "N/A"));
+        event.put("summary", "Interview: " + application.getCompany() + " (" + application.getRole() + ")");
+        event.put("start", Map.of("dateTime", start.toOffsetDateTime().toString()));
+        event.put("end", Map.of("dateTime", end.toOffsetDateTime().toString()));
 
-        Map<String, String> startDto = new LinkedHashMap<>();
-        startDto.put("dateTime", startDateTime.toString());
-        startDto.put("timeZone", ZoneId.systemDefault().getId());
-        event.put("start", startDto);
+        // POST to Google
+        JsonNode response = restClient.post()
+                .uri("/calendars/primary/events")
+                .header("Authorization", "Bearer " + accessToken.getTokenValue())
+                .body(event)
+                .retrieve()
+                .body(JsonNode.class);
 
-        Map<String, String> endDto = new LinkedHashMap<>();
-        endDto.put("dateTime", endDateTime.toString());
-        endDto.put("timeZone", ZoneId.systemDefault().getId());
-        event.put("end", endDto);
-
-        try {
-            JsonNode response = restClient.post()
-                    .uri("/calendars/primary/events?access_token={token}", accessTokenValue)
-                    .header("Authorization", "Bearer " + accessTokenValue)
-                    .body(event)
-                    .retrieve()
-                    .body(JsonNode.class);
-
-            String eventId = response.path("id").asText();
-            if (eventId != null && !eventId.isEmpty()) {
-                return eventId;
-            }
-        } catch (Exception e) {
-            System.err.println("Calendar API error: " + e.getMessage());
-            throw e;
-        }
-
-        return null;
+        String eventId = response.path("id").asText();
+        
+        // Update DB
+        application.setCalendarEventId(eventId);
+        applicationRepository.save(application);
+        
+        return eventId;
     }
 
     private LocalTime parseTime(String timeStr) {
-        if (timeStr == null || timeStr.isBlank()) {
-            return null;
-        }
-
         try {
             String[] parts = timeStr.split(":");
-            if (parts.length >= 2) {
-                int hours = Integer.parseInt(parts[0]);
-                int minutes = Integer.parseInt(parts[1]);
-                return LocalTime.of(hours, minutes);
-            }
+            return LocalTime.of(Integer.parseInt(parts[0]), Integer.parseInt(parts[1]));
         } catch (Exception e) {
-            // Invalid time format, return null
+            return LocalTime.of(10, 0);
         }
-
-        return null;
     }
 }
-

@@ -30,30 +30,28 @@ public class GmailService {
         this.authorizedClientService = authorizedClientService;
     }
 
-    public List<RawEmailDto> fetchPlacementEmails(String principalName) throws Exception {
+   public List<RawEmailDto> fetchPlacementEmails(String principalName) throws Exception {
         Gmail gmail = buildGmailClient(principalName);
 
+        // Expanded queries to catch missing platforms like HackerRank, HireVue, etc.
         List<String> queries = List.of(
-        "\"document verification\" newer_than:365d",
-        "\"document verification meeting\" newer_than:365d",
-        "\"verification meeting\" newer_than:365d",
-        "\"please join the meeting\" newer_than:365d",
-        "\"date and time slot\" newer_than:365d",
-        "\"you have been shortlisted\" newer_than:365d",
-        "\"you have been selected\" newer_than:365d",
-        "\"online assessment\" newer_than:365d",
-        "\"coding assessment\" newer_than:365d",
-        "\"interview\" newer_than:365d",
-        "\"offer\" newer_than:365d",
-        "\"rejected\" newer_than:365d",
-        "(internship OR job OR career OR hiring OR recruiter OR application) newer_than:180d",
-        "newer_than:14d"
-);
+            "\"document verification\" newer_than:365d",
+            "\"verification meeting\" newer_than:365d",
+            "\"online assessment\" OR \"coding assessment\" OR \"assessment\" newer_than:365d",
+            "\"hackerrank\" OR \"hirevue\" OR \"glider\" OR \"mettl\" newer_than:365d",
+            "\"test link\" OR \"invitation to\" newer_than:365d",
+            "\"interview\" OR \"discussion\" OR \"round\" newer_than:365d",
+            "\"you have been shortlisted\" OR \"you have been selected\" newer_than:365d",
+            "\"offer\" OR \"regret\" OR \"rejected\" newer_than:365d",
+            "(internship OR job OR career OR hiring OR recruiter OR application) newer_than:180d",
+            "newer_than:14d"
+        );
 
         Map<String, RawEmailDto> uniqueEmails = new LinkedHashMap<>();
 
         for (String query : queries) {
-            List<RawEmailDto> emails = searchEmails(gmail, query, 20L);
+            // CHANGED from 20L to 100L. This ensures we don't drop older applications!
+            List<RawEmailDto> emails = searchEmails(gmail, query, 100L); 
 
             for (RawEmailDto email : emails) {
                 uniqueEmails.putIfAbsent(email.id(), email);

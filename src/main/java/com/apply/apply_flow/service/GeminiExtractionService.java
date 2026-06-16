@@ -40,39 +40,40 @@ public class GeminiExtractionService {
 
                                 Return JSON only. No markdown. No explanation.
 
-                                                                                Schema:
-                                                                                {
-                                                                  "company": string | null,
-                                                                  "role": string | null,
-                                                                  "status": "Applied" | "Online Assessment" | "Interview" | "Offer" | "Rejected" | "Unknown",
-                                                                  "date": string | null,
-                                                                  "startTime": string | null,
-                                                                  "endTime": string | null,
-                                                                  "confidence": number
-                                                                }
+                                Schema:
+                                {
+                                  "company": string | null,
+                                  "role": string | null,
+                                  "status": "Applied" | "Online Assessment" | "Interview" | "Offer" | "Rejected" | "Unknown",
+                                  "date": string | null,
+                                  "startTime": string | null,
+                                  "endTime": string | null,
+                                  "confidence": number
+                                }
 
-                                                                Rules:
-                                - If the email mentions online test, coding test, assessment, aptitude test, technical test, or OA, use "Online Assessment".
-                                - If the email mentions document verification, verification meeting, joining link, Webex, Google Meet, Zoom, meeting password, interview slot, time slot, technical round, HR round, discussion, or interview, use "Interview".
-                                - For document verification or verification meeting emails, use "Interview" because it is a scheduled placement event.
-                                - If it says selected, shortlisted, moved to next round, or congratulations without a final offer letter, do not use "Offer"; use "Interview" if a meeting/round/date is mentioned, otherwise use "Applied".
-                                - Use "Offer" only if the email clearly mentions offer letter, compensation, joining confirmation, accepted for role, or final employment/internship offer.
-                                - If it says regret, not moving forward, rejected, unfortunately, or not selected, use "Rejected".
-                                - If unclear, use "Unknown".
-                                - For date, prefer the event/interview/assessment/document verification date inside the email body, not the email sent date.
-                                - Date must be ISO format YYYY-MM-DD if possible, otherwise null.
-                                - Extract startTime and endTime only when a time range is mentioned.
-                                - startTime and endTime must be 24-hour HH:mm format.
-                                - If multiple time slots are mentioned, choose the first slot.
-                                - If only date is found and no time is found, keep startTime and endTime null.
+                                Rules:
+                                        - If the company name is not explicitly mentioned in the body, you MUST infer it from the sender's email address domain (e.g., extract "Amazon" from careers@amazon.com) or the Email Subject. Do not leave company null if it can be guessed.
+                                        - If the email mentions document verification, profile verification, onboarding meeting, technical round, HR round, Webex, Google Meet, Zoom, interview slot, or joining link, classify the status as "Interview".
+                                        - If the email mentions online test, coding test, assessment, aptitude test, technical test, OA, HackerRank, HireVue, Mettl, or Glider, use "Online Assessment".
+                                        - If multiple dates or time slots are provided (e.g., connected by 'Or', 'And', or in a list), strictly extract ONLY the very first available startTime and endTime. Completely ignore all alternative slots.
+                                        - startTime and endTime MUST strictly be in 24-hour HH:mm format (e.g., "11:00" and "13:00"). If you cannot confidently format the time as HH:mm, you MUST return null for the time fields to prevent system parsing crashes.
+                                        - For date, you MUST format it strictly as YYYY-MM-DD (e.g., "2026-06-15"). Do not use words like "June". If you cannot convert it to exactly YYYY-MM-DD, you MUST return null.
+                                        - If it says selected, shortlisted, or moved to next round without a final offer letter, use "Interview" if a meeting/round/date is mentioned, otherwise use "Applied".
+                                        - Use "Offer" only if the email clearly mentions offer letter, compensation, joining confirmation, or final employment offer.
+                                        - If it says regret, not moving forward, rejected, unfortunately, or not selected, use "Rejected".
+                                        - If the email is a mass recruitment drive, off-campus drive, or general invitation to apply, classify the status as "Applied".
+                                        - If unclear, use "Unknown".
 
-                                                                                Email subject:
-                                                                                %s
+                                Sender:
+                                %s
 
-                                                                                Email body:
-                                                                                %s
-                                                                                """
-                                .formatted(email.subject(), cleanBody);
+                                Email subject:
+                                %s
+
+                                Email body:
+                                %s
+                                """
+                                .formatted(email.from(), email.subject(), cleanBody);
 
                 Map<String, Object> requestBody = Map.of(
                                 "contents", List.of(

@@ -24,7 +24,7 @@ public class CalendarController {
     }
 
     @PostMapping("/api/calendar/sync")
-    public Map<String, Object> syncCalendar(@AuthenticationPrincipal OAuth2User user) throws Exception {
+    public Map<String, Object> syncCalendar(@AuthenticationPrincipal OAuth2User user) {
         Map<String, Object> response = new HashMap<>();
         int synced = 0;
         int failed = 0;
@@ -33,28 +33,26 @@ public class CalendarController {
 
         for (ApplicationEntity app : applications) {
             try {
+                // Only sync if it's an interview and not already synced
                 if (app.getCalendarEventId() == null && 
-                    app.getStatus() != null && 
-                    app.getStatus().toString().equals("INTERVIEW") &&
-                    app.getApplicationDate() != null) {
+                    "INTERVIEW".equals(app.getStatus() != null ? app.getStatus().toString() : "")) {
                     
-                    String eventId = calendarService.createInterviewEvent(app, user.getName());
+                    // Call the updated method name 'syncToCalendar'
+                    String eventId = calendarService.syncToCalendar(app.getId(), user.getName());
+                    
                     if (eventId != null) {
-                        app.setCalendarEventId(eventId);
-                        applicationRepository.save(app);
                         synced++;
                     }
                 }
             } catch (Exception e) {
                 failed++;
-                System.err.println("Failed to create calendar event for " + app.getCompany() + ": " + e.getMessage());
+                System.err.println("Failed to sync calendar for " + app.getCompany() + ": " + e.getMessage());
             }
         }
 
         response.put("synced", synced);
         response.put("failed", failed);
         response.put("message", "Calendar sync completed");
-
         return response;
     }
 }

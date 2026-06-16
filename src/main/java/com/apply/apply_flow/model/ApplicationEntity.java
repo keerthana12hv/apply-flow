@@ -20,7 +20,7 @@ public class ApplicationEntity {
 
     private LocalDate applicationDate;
 
-    @Column(unique = true)
+    @Column
     private String emailId;
 
     @Column(length = 1000)
