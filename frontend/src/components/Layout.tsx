@@ -12,26 +12,25 @@ export default function Layout() {
   const navLinks = [
     { name: 'Dashboard', path: '/dashboard' },
     { name: 'Calendar', path: '/calendar' },
-    { name: 'Analytics', path: '/analytics' },
   ];
 
   return (
-    <div className="min-h-screen bg-gray-50 flex flex-col">
+    <div className="min-h-screen bg-slate-950 flex flex-col">
       {/* Top Navigation Bar */}
-      <nav className="bg-white border-b border-gray-200 shadow-sm px-6 py-4 flex justify-between items-center sticky top-0 z-10">
+      <nav className="bg-slate-900 border-b border-slate-700 shadow-sm px-6 py-4 flex justify-between items-center sticky top-0 z-10">
         <div className="flex items-center gap-8">
-          <Link to="/dashboard" className="text-2xl font-bold text-blue-600">
+          <Link to="/dashboard" className="text-2xl font-bold text-teal-400">
             ApplyFlow
           </Link>
-          <div className="hidden md:flex gap-4">
+          <div className="hidden md:flex gap-2">
             {navLinks.map((link) => (
               <Link
                 key={link.name}
                 to={link.path}
                 className={`px-3 py-2 rounded-md text-sm font-medium transition-colors ${
-                  location.pathname === link.path
-                    ? 'bg-blue-50 text-blue-700'
-                    : 'text-gray-600 hover:bg-gray-100'
+                  location.pathname.startsWith(link.path)
+                    ? 'bg-teal-900/50 text-teal-400'
+                    : 'text-slate-400 hover:bg-slate-800 hover:text-slate-200'
                 }`}
               >
                 {link.name}
@@ -44,24 +43,24 @@ export default function Layout() {
         <div className="flex items-center gap-4">
           <div className="flex items-center gap-2">
             {user?.picture && (
-              <img src={user.picture} alt="Profile" className="w-8 h-8 rounded-full border border-gray-200" />
+              <img src={user.picture} alt="Profile" className="w-8 h-8 rounded-full border border-slate-600" />
             )}
-            <span className="text-sm font-medium text-gray-700 hidden sm:block">
+            <span className="text-sm font-medium text-slate-300 hidden sm:block">
               {user?.name}
             </span>
           </div>
           <button
             onClick={handleLogout}
-            className="text-sm font-medium text-red-600 hover:text-red-700 hover:underline px-3 py-2"
+            className="text-sm font-medium text-red-400 hover:text-red-300 hover:underline px-3 py-2"
           >
             Logout
           </button>
         </div>
       </nav>
 
-      {/* Main Page Content goes here */}
+      {/* Main Page Content */}
       <main className="flex-1 overflow-auto">
-        <Outlet /> 
+        <Outlet />
       </main>
     </div>
   );
