@@ -1,5 +1,5 @@
 import { useEffect, useState, useMemo } from "react"
-import { ChevronLeft, ChevronRight, Plus, X, Calendar, Clock, Video, MapPin, FileText, Trash2, ExternalLink, RefreshCw } from "lucide-react"
+import { ChevronLeft, ChevronRight, Plus, X, Calendar, Clock, ExternalLink, Trash2, RefreshCw } from "lucide-react"
 import { Button } from "../components/ui/button"
 import { Card, CardContent, CardHeader, CardTitle } from "../components/ui/card"
 import { Badge } from "../components/ui/badge"
@@ -46,6 +46,8 @@ const DAYS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"]
 const MONTHS = ["January", "February", "March", "April", "May", "June",
   "July", "August", "September", "October", "November", "December"]
 
+type SaveMessage = { type: "success" | "error"; text: string } | null
+
 export default function CalendarPage() {
   const today = new Date()
   const [year, setYear] = useState(today.getFullYear())
@@ -58,16 +60,23 @@ export default function CalendarPage() {
   const [form, setForm] = useState<InterviewEvent>(EMPTY_FORM)
   const [saving, setSaving] = useState(false)
   const [syncing, setSyncing] = useState<number | null>(null)
-  const [errors, setErrors] = useState<Partial<InterviewEvent>>({})
+  const [errors, setErrors] = useState<Partial<Record<keyof InterviewEvent, string>>>({})
+  const [saveMessage, setSaveMessage] = useState<SaveMessage>(null)
 
-  async function fetchEvents() {
+  // Returns the fresh event list so callers can use it immediately
+  async function fetchEvents(): Promise<InterviewEvent[]> {
     setLoading(true)
     try {
       const res = await fetch("/api/interview-events", { credentials: "include" })
-      if (res.ok) setEvents(await res.json())
+      if (res.ok) {
+        const data: InterviewEvent[] = await res.json()
+        setEvents(data)
+        return data
+      }
     } finally {
       setLoading(false)
     }
+    return []
   }
 
   useEffect(() => { fetchEvents() }, [])
@@ -108,6 +117,7 @@ export default function CalendarPage() {
   function openCreateForm(day: number) {
     setSelectedEvent(null)
     setErrors({})
+    setSaveMessage(null)
     setForm({ ...EMPTY_FORM, interviewDate: dateStr(day) })
     setSelectedDate(dateStr(day))
     setShowForm(true)
@@ -116,6 +126,7 @@ export default function CalendarPage() {
   function openEditForm(ev: InterviewEvent) {
     setSelectedEvent(ev)
     setErrors({})
+    setSaveMessage(null)
     setForm({ ...ev })
     setSelectedDate(ev.interviewDate)
     setShowForm(true)
@@ -126,16 +137,27 @@ export default function CalendarPage() {
     setSelectedEvent(null)
     setSelectedDate(null)
     setErrors({})
+    setSaveMessage(null)
   }
 
   function validate(): boolean {
-    const e: Partial<InterviewEvent> = {}
+    const e: Partial<Record<keyof InterviewEvent, string>> = {}
     if (!form.company.trim()) e.company = "Required"
     if (!form.role.trim()) e.role = "Required"
     if (!form.interviewDate) e.interviewDate = "Required"
     if (!form.mode) e.mode = "Required"
-    if (form.mode === "Online" && !form.meetingLink?.trim()) e.meetingLink = "Required for online interviews"
-    if (form.mode === "Offline" && !form.location?.trim()) e.location = "Required for offline interviews"
+
+    const link = form.meetingLink?.trim()
+    if (form.mode === "Online" && !link) {
+      e.meetingLink = "Required for online interviews"
+    } else if (link && !/^https?:\/\/.+/.test(link)) {
+      e.meetingLink = "Must be a valid URL (https://...)"
+    }
+
+    if (form.mode === "Offline" && !form.location?.trim()) {
+      e.location = "Required for offline interviews"
+    }
+
     setErrors(e)
     return Object.keys(e).length === 0
   }
@@ -143,6 +165,7 @@ export default function CalendarPage() {
   async function handleSave() {
     if (!validate()) return
     setSaving(true)
+    setSaveMessage(null)
     try {
       const url = selectedEvent?.id ? `/api/interview-events/${selectedEvent.id}` : "/api/interview-events"
       const method = selectedEvent?.id ? "PUT" : "POST"
@@ -154,8 +177,16 @@ export default function CalendarPage() {
       })
       if (res.ok) {
         await fetchEvents()
-        closeForm()
+        setSaveMessage({ type: "success", text: selectedEvent ? "Interview updated." : "Interview created." })
+        // Brief success flash then close
+        setTimeout(() => closeForm(), 900)
+      } else {
+        let msg = "Failed to save. Check required fields."
+        try { const d = await res.json(); if (d?.error) msg = d.error } catch {}
+        setSaveMessage({ type: "error", text: msg })
       }
+    } catch {
+      setSaveMessage({ type: "error", text: "Network error. Please try again." })
     } finally {
       setSaving(false)
     }
@@ -178,8 +209,10 @@ export default function CalendarPage() {
       })
       const data = await res.json()
       if (res.ok) {
-        await fetchEvents()
-        setSelectedEvent(prev => prev ? { ...prev, googleCalendarEventId: data.googleCalendarEventId } : null)
+        // Refresh list and pull the updated event directly from server state
+        const fresh = await fetchEvents()
+        const refreshed = fresh.find(e => e.id === ev.id)
+        setSelectedEvent(refreshed ?? (prev => prev ? { ...prev, googleCalendarEventId: data.googleCalendarEventId } : null) as any)
       } else {
         alert("Sync failed: " + (data.error || "Unknown error"))
       }
@@ -197,8 +230,9 @@ export default function CalendarPage() {
         credentials: "include",
       })
       if (res.ok) {
-        await fetchEvents()
-        setSelectedEvent(prev => prev ? { ...prev, googleCalendarEventId: undefined } : null)
+        const fresh = await fetchEvents()
+        const refreshed = fresh.find(e => e.id === ev.id)
+        setSelectedEvent(refreshed ?? (prev => prev ? { ...prev, googleCalendarEventId: undefined } : null) as any)
       }
     } finally {
       setSyncing(null)
@@ -309,7 +343,14 @@ export default function CalendarPage() {
           <div className="xl:w-72">
             <Card className="border-slate-700 bg-slate-800/40">
               <CardHeader>
-                <CardTitle className="text-slate-50 text-base">Upcoming Interviews</CardTitle>
+                <CardTitle className="text-slate-50 text-base flex items-center justify-between">
+                  Upcoming Interviews
+                  {!loading && (
+                    <span className="text-xs font-normal text-slate-400">
+                      {events.filter(e => e.status === "SCHEDULED" && e.interviewDate >= todayStr).length} scheduled
+                    </span>
+                  )}
+                </CardTitle>
               </CardHeader>
               <CardContent className="space-y-3 max-h-[500px] overflow-y-auto">
                 {loading ? (
@@ -339,8 +380,17 @@ export default function CalendarPage() {
                       <Badge className={`text-xs text-white border-0 ${STATUS_COLORS[ev.status]}`}>
                         {STATUS_LABELS[ev.status]}
                       </Badge>
-                      {ev.googleCalendarEventId && (
+                      {ev.googleCalendarEventId ? (
                         <span className="text-xs text-teal-400">📅 Synced</span>
+                      ) : (
+                        <button
+                          onClick={e => { e.stopPropagation(); handleGoogleSync(ev) }}
+                          disabled={syncing === ev.id}
+                          className="text-xs text-slate-400 hover:text-teal-400 flex items-center gap-1 disabled:opacity-50"
+                        >
+                          {syncing === ev.id ? <RefreshCw className="size-3 animate-spin" /> : <RefreshCw className="size-3" />}
+                          Sync
+                        </button>
                       )}
                     </div>
                   </div>
@@ -370,6 +420,16 @@ export default function CalendarPage() {
                 <X className="size-5" />
               </button>
             </div>
+
+            {/* Save message banner */}
+            {saveMessage && (
+              <div className={`mx-6 mt-4 px-4 py-2 rounded-lg text-sm font-medium
+                ${saveMessage.type === "success"
+                  ? "bg-green-900/40 border border-green-700 text-green-300"
+                  : "bg-red-900/40 border border-red-700 text-red-300"}`}>
+                {saveMessage.text}
+              </div>
+            )}
 
             {/* Form */}
             <div className="px-6 py-4 space-y-4">
@@ -479,7 +539,7 @@ export default function CalendarPage() {
                       <>
                         <span className="text-xs text-teal-400 font-medium">✓ Synced</span>
                         <a
-                          href={`https://calendar.google.com/calendar/r`}
+                          href="https://calendar.google.com/calendar/r"
                           target="_blank"
                           rel="noreferrer"
                           className="text-xs text-slate-400 hover:text-teal-400 flex items-center gap-1"
@@ -504,7 +564,7 @@ export default function CalendarPage() {
                       ) : (
                         <RefreshCw className="size-3 mr-1" />
                       )}
-                      {selectedEvent.googleCalendarEventId ? "Re-sync" : "Sync"}
+                      {selectedEvent.googleCalendarEventId ? "Re-sync" : "Sync to Google"}
                     </Button>
                     {selectedEvent.googleCalendarEventId && (
                       <Button

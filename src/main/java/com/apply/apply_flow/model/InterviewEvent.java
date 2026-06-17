@@ -37,6 +37,10 @@ public class InterviewEvent {
 
     private String googleCalendarEventId;
 
+    // Links this event to a source email/application (used for dedup on auto-create)
+    @Column(unique = true)
+    private String emailId;
+
     private LocalDateTime createdAt;
     private LocalDateTime updatedAt;
 
@@ -72,6 +76,8 @@ public class InterviewEvent {
     public void setStatus(String status) { this.status = status; }
     public String getGoogleCalendarEventId() { return googleCalendarEventId; }
     public void setGoogleCalendarEventId(String googleCalendarEventId) { this.googleCalendarEventId = googleCalendarEventId; }
+    public String getEmailId() { return emailId; }
+    public void setEmailId(String emailId) { this.emailId = emailId; }
     public LocalDateTime getCreatedAt() { return createdAt; }
     public LocalDateTime getUpdatedAt() { return updatedAt; }
 }
