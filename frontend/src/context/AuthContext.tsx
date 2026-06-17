@@ -22,9 +22,8 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
 
   const checkAuth = async () => {
     try {
-      // Create this fetch call in your api.ts file
-      const response = await fetch('http://localhost:8080/api/auth/status', {
-        credentials: 'include', // Crucial for session cookies
+      const response = await fetch('/api/auth/status', {
+        credentials: 'include',
       });
       const data = await response.json();
       

@@ -6,7 +6,7 @@ export default function Layout() {
   const location = useLocation();
 
   const handleLogout = () => {
-    window.location.href = 'http://localhost:8080/api/logout';
+    window.location.href = '/api/logout';
   };
 
   const navLinks = [

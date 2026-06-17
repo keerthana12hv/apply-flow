@@ -1,0 +1,80 @@
+You are a senior full-stack developer working on my Placement & Internship Management System (PIMS).
+
+Please analyze the entire codebase and fix the following issues.
+
+PRIORITY 1: Remove Analysis Page
+- Completely remove the Analysis page from the application.
+- Remove all routes, navigation links, sidebar items, menu items, API calls, components, and unused files related to Analysis.
+- Ensure no broken links remain after removal.
+- Update navigation so the application works correctly without the Analysis page.
+
+PRIORITY 2: Interview Calendar Feature
+Add a complete Interview Calendar system.
+
+Requirements:
+- Create a dedicated Calendar page.
+- Display interview schedules in a monthly calendar view.
+- Allow users to:
+  - Add interview events
+  - Edit interview events
+  - Delete interview events
+  - View interview details
+- Interview event fields:
+  - Company Name
+  - Job Role
+  - Interview Date
+  - Interview Time
+  - Interview Mode (Online/Offline)
+  - Meeting Link
+  - Location
+  - Notes
+  - Status (Scheduled, Completed, Cancelled)
+- Clicking a date should open an event creation form.
+- Clicking an existing event should open details and edit options.
+- Add proper validations.
+
+PRIORITY 3: Google Calendar Synchronization
+Implement working Google Calendar synchronization.
+
+Requirements:
+- Connect user Google account using OAuth.
+- Allow user to sync interview events to Google Calendar.
+- When an interview is created in the application, provide:
+  - "Add to Google Calendar"
+  - "Sync to Google Calendar"
+- Updates in the application should update Google Calendar events.
+- Deleting interview events should remove synced calendar events.
+- Handle authentication errors gracefully.
+- Store Google Calendar Event IDs properly.
+- Add Sync Status indicator.
+
+PRIORITY 4: Fix Calendar Page
+The Calendar page currently has issues.
+
+Tasks:
+- Identify and fix all frontend and backend errors.
+- Ensure events load correctly from database.
+- Ensure month navigation works.
+- Ensure event creation works.
+- Ensure event editing works.
+- Ensure event deletion works.
+- Ensure calendar refreshes automatically after changes.
+- Fix any API integration issues.
+- Fix any database mapping issues.
+- Fix any state management issues.
+- Ensure responsive design for desktop and mobile.
+
+Technical Requirements:
+- Do not break existing authentication.
+- Do not break existing Student, Company, and Admin functionality.
+- Follow existing project architecture.
+- Remove dead code and unused imports.
+- Fix all compilation and runtime errors.
+- Ensure clean UI and consistent styling.
+
+After implementation:
+1. Show all files modified.
+2. Explain every change made.
+3. List any new dependencies added.
+4. Verify that all features are working.
+5. Provide test steps for each feature.
